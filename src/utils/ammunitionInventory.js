@@ -89,21 +89,45 @@ export const syncLegacyAmmunitionNames = async () => {
 
   for (const inventoryDoc of snapshot.docs) {
     const data = inventoryDoc.data();
-    const originalName = typeof data.name === "string" ? data.name.trim() : "";
-    if (!originalName || normalizeAmmunitionName(originalName) === originalName) {
+    const originalName =
+      typeof data.name === "string" && data.name.trim()
+        ? data.name.trim()
+        : decodeURIComponent(inventoryDoc.id);
+    const normalizedName = normalizeAmmunitionName(originalName);
+    const normalizedId = getAmmunitionInventoryId(normalizedName);
+    const catalogItem = inventoryItems.find(
+      (item) =>
+        normalizeAmmunitionName(item.name) ===
+        normalizeAmmunitionName(normalizedName)
+    );
+    if (
+      inventoryDoc.id === normalizedId &&
+      originalName === normalizedName &&
+      (!catalogItem || data.unit === catalogItem.unit)
+    ) {
       continue;
     }
 
-    const normalizedName = normalizeAmmunitionName(originalName);
-    const normalizedId = getAmmunitionInventoryId(normalizedName);
     const normalizedRef = doc(db, AMMUNITION_INVENTORY_COLLECTION, normalizedId);
 
     await runTransaction(db, async (transaction) => {
       const legacySnapshot = await transaction.get(inventoryDoc.ref);
-      const targetSnapshot = await transaction.get(normalizedRef);
-
       if (!legacySnapshot.exists()) return;
 
+      if (inventoryDoc.id === normalizedId) {
+        transaction.set(
+          normalizedRef,
+          {
+            name: normalizedName,
+            ...(catalogItem ? { unit: catalogItem.unit } : {}),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        return;
+      }
+
+      const targetSnapshot = await transaction.get(normalizedRef);
       const legacyData = legacySnapshot.data();
       const targetData = targetSnapshot.exists() ? targetSnapshot.data() : {};
       const mergedQuantity =
@@ -137,7 +161,7 @@ export const syncLegacyAmmunitionNames = async () => {
               : mergedQuantity > 0
                 ? mergedStockValue / mergedQuantity
                 : null,
-          unit: targetData.unit ?? legacyData.unit,
+          unit: catalogItem?.unit ?? targetData.unit ?? legacyData.unit,
           unitPrice: targetData.unitPrice ?? legacyData.unitPrice,
           custom: targetData.custom ?? legacyData.custom,
           updatedAt: serverTimestamp(),
@@ -376,7 +400,7 @@ export const updateAmmunitionItem = async (
     );
     let updatedStockValue = previousStockValue;
     let stockCostChanged = false;
-    if (!isTargetBoard && currentStock > 0) {
+    if (currentStock > 0) {
       if (!hasStockValueInput && previousStockValue == null) {
         throw new Error(
           `Enter the total cost of the existing ${currentStock} units of ${name}.`
@@ -487,7 +511,7 @@ export const updateAmmunitionItem = async (
       quantity: nextStock,
       stockValue: nextStockValue,
       unitCost:
-        !isTargetBoard && nextStock > 0 && nextStockValue != null
+        nextStock > 0 && nextStockValue != null
           ? nextStockValue / nextStock
           : null,
     };
@@ -875,12 +899,13 @@ export const addAmmunitionStock = async (
     AMMUNITION_INVENTORY_COLLECTION,
     getAmmunitionInventoryId(inventoryName)
   );
+  const catalogItem = inventoryItems.find(
+    (item) => item.name === inventoryName
+  );
 
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(inventoryRef);
-    const isBuiltIn = inventoryItems.some(
-      (item) => item.name === inventoryName
-    );
+    const isBuiltIn = Boolean(catalogItem);
     if (!isBuiltIn && (!snapshot.exists() || snapshot.data().custom !== true)) {
       throw new Error("Select a valid inventory item.");
     }
@@ -908,6 +933,7 @@ export const addAmmunitionStock = async (
       inventoryRef,
       {
         name: ammunitionName,
+        ...(catalogItem ? { unit: catalogItem.unit } : {}),
         quantity: nextStock,
         stockValue: nextStockValue,
         unitCost: nextStockValue / nextStock,

@@ -1,15 +1,53 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { signOut } from "firebase/auth";
-import { auth } from "../firebase";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "../firebase";
 import "../styles/navbar.css";
 import logo from "../images/logo.jpg";
 
 export default function Navbar() {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [userRole, setUserRole] = useState(null);
+  const [isRoleLoading, setIsRoleLoading] = useState(true);
+
+  useEffect(() => {
+    let requestId = 0;
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const currentRequestId = ++requestId;
+      setIsRoleLoading(true);
+
+      if (!user) {
+        setUserRole(null);
+        setIsRoleLoading(false);
+        return;
+      }
+
+      try {
+        const userSnapshot = await getDoc(doc(db, "users", user.uid));
+        if (currentRequestId !== requestId) return;
+
+        const role = userSnapshot.exists() ? userSnapshot.data().role : null;
+        setUserRole(typeof role === "string" ? role.trim().toLowerCase() : null);
+      } catch (error) {
+        if (currentRequestId !== requestId) return;
+        console.error("Error loading account role:", error);
+        setUserRole(null);
+      } finally {
+        if (currentRequestId === requestId) setIsRoleLoading(false);
+      }
+    });
+
+    return () => {
+      requestId += 1;
+      unsubscribe();
+    };
+  }, []);
 
   const closeMenu = () => setIsMenuOpen(false);
+  const canSeeManagementLinks = !isRoleLoading && userRole === "admin";
 
   const handleLogout = async () => {
     try {
@@ -74,35 +112,39 @@ export default function Navbar() {
           Point of Sale
         </NavLink>
 
-        <NavLink
-          to="/product"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Product
-        </NavLink>
+        {canSeeManagementLinks && (
+          <>
+            <NavLink
+              to="/product"
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                isActive ? "nav-link active" : "nav-link"
+              }
+            >
+              Product
+            </NavLink>
 
-        <NavLink
-          to="/package-management"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Package Management
-        </NavLink>
+            <NavLink
+              to="/package-management"
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                isActive ? "nav-link active" : "nav-link"
+              }
+            >
+              Package Management
+            </NavLink>
 
-        <NavLink
-          to="/ammunition-management"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Ammunition Management
-        </NavLink>
+            <NavLink
+              to="/ammunition-management"
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                isActive ? "nav-link active" : "nav-link"
+              }
+            >
+              Ammunition Management
+            </NavLink>
+          </>
+        )}
 
         
         <NavLink

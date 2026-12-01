@@ -46,7 +46,12 @@ const getDiscountedPrice = (price, discountPercent) => {
 };
 
 const LEGACY_MEMBER_OPTION = "__existing_booking_member__";
-const BOOKING_PAYMENT_METHODS = ["Cash", "GCash", "Bank Transfer"];
+const BOOKING_PAYMENT_METHODS = [
+  "Cash",
+  "GCash",
+  "Bank Transfer",
+  "Credit Card",
+];
 const OPENING_TIME_MINUTES = 10 * 60;
 const CLOSING_TIME_MINUTES = 19 * 60;
 

@@ -429,12 +429,20 @@ export default function AmmunitionManagement() {
     setMenuPosition(null);
   };
 
-  const handleStartAddStock = (item) => {
+  const handleStartAddStock = async (item) => {
     closeMenu();
     resetStockFormPin();
     setError("");
     setSuccess("");
-    setStockItem(item);
+    try {
+      if (item.targetBoard) {
+        await syncLegacyAmmunitionNames();
+      }
+      setStockItem(item);
+    } catch (syncError) {
+      console.error("Error syncing target board inventory:", syncError);
+      setError("Unable to load the target board's current stock. Please try again.");
+    }
   };
 
   const resetStockFormPin = () => {
@@ -616,7 +624,6 @@ export default function AmmunitionManagement() {
     }
     const numericStockUnitCost = Number(editingStockUnitCost);
     if (
-      !editingItem.targetBoard &&
       editingCurrentStock > 0 &&
       (editingStockUnitCost === "" ||
         !Number.isFinite(numericStockUnitCost) ||
@@ -644,9 +651,7 @@ export default function AmmunitionManagement() {
         editingName,
         editingPrice,
         {
-          stockValue: editingItem.targetBoard
-            ? undefined
-            : currentStockValue,
+          stockValue: currentStockValue,
           stockOutAmount,
           stockOutReason: stockOutReasonValue,
         }
@@ -1590,7 +1595,7 @@ export default function AmmunitionManagement() {
                       disabled={itemActionLoading}
                     />
                   </label>
-                  {!editingItem.targetBoard && editingCurrentStock > 0 && (
+                  {editingCurrentStock > 0 && (
                     <>
                       {!editCostPinVerified && (
                         <div className="ammunition-edit-cost-access">
@@ -1692,7 +1697,7 @@ export default function AmmunitionManagement() {
                       )}
                     </>
                   )}
-                  {!editingItem.targetBoard && editingCurrentStock === 0 && (
+                  {editingCurrentStock === 0 && (
                     <p className="ammunition-cost-preview">
                       No current stock to value. Enter the purchase cost when
                       adding stock.
