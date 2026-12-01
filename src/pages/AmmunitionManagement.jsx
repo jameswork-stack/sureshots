@@ -81,7 +81,7 @@ export default function AmmunitionManagement() {
     defaultTargetBoardItem
   );
   const [stockInputs, setStockInputs] = useState({});
-  const [stockPurchaseCosts, setStockPurchaseCosts] = useState({});
+  const [stockUnitCosts, setStockUnitCosts] = useState({});
   const [inventoryUnitCosts, setInventoryUnitCosts] = useState({});
   const [inventoryStockValues, setInventoryStockValues] = useState({});
   const [loading, setLoading] = useState(true);
@@ -173,6 +173,14 @@ export default function AmmunitionManagement() {
     : "";
   const stockItemCurrentStock = stockLevels[stockItemInventoryId] || 0;
   const stockItemUnitCost = inventoryUnitCosts[stockItemInventoryId];
+  const stockItemQuantityInput = stockItem
+    ? stockInputs[stockItem.name] || ""
+    : "";
+  const stockItemQuantity = Number(stockItemQuantityInput);
+  const stockItemUnitCostInput = stockUnitCosts[stockItemInventoryName] || "";
+  const stockItemNewUnitCost = Number(stockItemUnitCostInput);
+  const stockItemNewPurchaseCost =
+    stockItemQuantity * stockItemNewUnitCost;
   const stockItemUnit = stockItem
     ? getAmmunitionUnitLabel(
         stockItem.name,
@@ -753,18 +761,23 @@ export default function AmmunitionManagement() {
     setSuccess("");
     const input = stockInputs[ammunitionName] || "";
     const amount = Number(input);
-    const purchaseCostInput = stockPurchaseCosts[inventoryName] || "";
-    const purchaseCost = Number(purchaseCostInput);
+    const unitCostInput = stockUnitCosts[inventoryName] || "";
+    const unitCost = Number(unitCostInput);
     if (!input.trim() || !Number.isInteger(amount) || amount < 1) {
       setError("Enter a whole-number stock quantity of at least 1.");
       return;
     }
     if (
-      !purchaseCostInput.trim() ||
-      !Number.isFinite(purchaseCost) ||
-      purchaseCost < 0
+      !unitCostInput.trim() ||
+      !Number.isFinite(unitCost) ||
+      unitCost < 0
     ) {
-      setError("Enter the total purchase cost for the new stock.");
+      setError("Enter a valid cost per unit of 0 or more.");
+      return;
+    }
+    const purchaseCost = amount * unitCost;
+    if (!Number.isFinite(purchaseCost)) {
+      setError("The total purchase cost is too large.");
       return;
     }
 
@@ -790,7 +803,7 @@ export default function AmmunitionManagement() {
         [inventoryId]: updatedInventory.stockValue,
       }));
       setStockInputs((current) => ({ ...current, [ammunitionName]: "" }));
-      setStockPurchaseCosts((current) => ({
+      setStockUnitCosts((current) => ({
         ...current,
         [inventoryName]: "",
       }));
@@ -1446,16 +1459,16 @@ export default function AmmunitionManagement() {
                         disabled={Boolean(savingName)}
                       />
                     </label>
-                    <label htmlFor="add-stock-purchase-cost">
-                      Total purchase cost (₱)
+                    <label htmlFor="add-stock-unit-cost">
+                      Cost per {stockItemCostUnit} (₱)
                       <input
-                        id="add-stock-purchase-cost"
+                        id="add-stock-unit-cost"
                         type="number"
                         min="0"
-                        step="0.01"
-                        value={stockPurchaseCosts[stockItemInventoryName] || ""}
+                        step="any"
+                        value={stockUnitCosts[stockItemInventoryName] || ""}
                         onChange={(event) =>
-                          setStockPurchaseCosts((current) => ({
+                          setStockUnitCosts((current) => ({
                             ...current,
                             [stockItemInventoryName]: event.target.value,
                           }))
@@ -1470,22 +1483,20 @@ export default function AmmunitionManagement() {
                       </p>
                     )}
                     {!stockItemNeedsOpeningCost &&
-                      Number(stockInputs[stockItem.name]) > 0 &&
-                      stockPurchaseCosts[stockItemInventoryName] !== "" &&
-                      stockPurchaseCosts[stockItemInventoryName] != null &&
-                      Number.isFinite(
-                        Number(stockPurchaseCosts[stockItemInventoryName])
-                      ) && (
+                      Number.isInteger(stockItemQuantity) &&
+                      stockItemQuantity > 0 &&
+                      stockItemUnitCostInput.trim() &&
+                      Number.isFinite(stockItemNewUnitCost) &&
+                      stockItemNewUnitCost >= 0 &&
+                      Number.isFinite(stockItemNewPurchaseCost) && (
                         <p className="ammunition-cost-preview">
                           Estimated average cost:{" "}
                           {formatCurrency(
                             (stockItemCurrentStock *
                               (stockItemUnitCost || 0) +
-                              Number(
-                                stockPurchaseCosts[stockItemInventoryName]
-                              )) /
+                              stockItemNewPurchaseCost) /
                               (stockItemCurrentStock +
-                                Number(stockInputs[stockItem.name]))
+                                stockItemQuantity)
                           )}{" "}
                           / {stockItemCostUnit}
                         </p>

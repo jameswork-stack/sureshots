@@ -71,7 +71,7 @@
     const canEditCostStock = costStockUnlocked;
     const [stockPin, setStockPin] = useState("");
     const [pinError, setPinError] = useState("");
-    const [stockForm, setStockForm] = useState({ quantity: "", cost: "" });
+    const [stockForm, setStockForm] = useState({ quantity: "", unitCost: "" });
     const [logProduct, setLogProduct] = useState(null);
     const [viewProduct, setViewProduct] = useState(null);
     const [logs, setLogs] = useState([]);
@@ -371,13 +371,15 @@
     };
 
     const openStockForm = (product) => {
-      closeMenu(); setFormError(""); setStockForm({ quantity: "", cost: "" }); setStockProduct(product);
+      closeMenu(); setFormError(""); setStockForm({ quantity: "", unitCost: "" }); setStockProduct(product);
     };
     const handleAddStock = async (event) => {
       event.preventDefault(); setFormError("");
-      const quantity = Number(stockForm.quantity), cost = Number(stockForm.cost);
-      if (!Number.isInteger(quantity) || quantity < 1 || stockForm.cost.trim() === "" || !validCost(cost)) {
-        setFormError("Enter a positive whole quantity and a valid total cost."); return;
+      const quantity = Number(stockForm.quantity);
+      const newUnitCost = Number(stockForm.unitCost);
+      const cost = quantity * newUnitCost;
+      if (!Number.isInteger(quantity) || quantity < 1 || stockForm.unitCost.trim() === "" || !validCost(newUnitCost) || !validCost(cost)) {
+        setFormError("Enter a positive whole quantity and a valid cost per unit."); return;
       }
       setSaving(true);
       try {
@@ -729,9 +731,12 @@
             <p>Current stock: {stockProduct.stock} · Cost per unit: {validCost(stockProduct.unitCost) ? formatCurrency(stockProduct.unitCost) : "Not set"}</p>
             <div className="product-form-grid">
               <div className="product-form-field"><label htmlFor="added-quantity">Quantity to add</label><input id="added-quantity" type="number" min="1" step="1" required value={stockForm.quantity} onChange={e => setStockForm(p => ({...p, quantity: e.target.value}))}/></div>
-              <div className="product-form-field"><label htmlFor="added-cost">Total new stock cost (₱)</label><input id="added-cost" type="number" min="0" step="0.01" required value={stockForm.cost} onChange={e => setStockForm(p => ({...p, cost: e.target.value}))}/></div>
+              <div className="product-form-field"><label htmlFor="added-cost">Cost per unit (₱)</label><input id="added-cost" type="number" min="0" step="any" required value={stockForm.unitCost} onChange={e => setStockForm(p => ({...p, unitCost: e.target.value}))}/></div>
             </div>
-            {Number(stockForm.quantity) > 0 && stockForm.cost !== "" && (Number(stockProduct.stock) === 0 || validCost(stockProduct.unitCost)) && <p>Estimated new average cost: {formatCurrency((Number(stockProduct.stock) * (stockProduct.unitCost ?? 0) + Number(stockForm.cost))/(Number(stockProduct.stock)+Number(stockForm.quantity)))}</p>}
+            <p className="product-cost-summary" aria-live="polite">
+              Total new stock cost: <strong>{formatCurrency(Number(stockForm.quantity || 0) * Number(stockForm.unitCost || 0))}</strong>
+            </p>
+            {Number(stockForm.quantity) > 0 && stockForm.unitCost !== "" && validCost(Number(stockForm.unitCost)) && (Number(stockProduct.stock) === 0 || validCost(stockProduct.unitCost)) && <p>Estimated new average cost: {formatCurrency((Number(stockProduct.stock) * (stockProduct.unitCost ?? 0) + Number(stockForm.unitCost) * Number(stockForm.quantity))/(Number(stockProduct.stock)+Number(stockForm.quantity)))}</p>}
             {formError && <p role="alert" className="product-form-error">{formError}</p>}
             <div className="product-form-actions"><button type="button" className="product-cancel-button" disabled={saving} onClick={() => setStockProduct(null)}>Cancel</button><button className="product-save-button" type="submit" disabled={saving}>{saving ? "Saving..." : "Save Stock"}</button></div>
           </form></div>, document.body)}

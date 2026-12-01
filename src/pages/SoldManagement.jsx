@@ -109,6 +109,7 @@ const fetchProducts = async () => {
 export default function SoldManagement() {
   const [soldItems, setSoldItems] = useState([]);
   const [showSales, setShowSales] = useState(false);
+  const [salesSearch, setSalesSearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [productCategory, setProductCategory] = useState("");
   const [products, setProducts] = useState([]);
@@ -1017,6 +1018,20 @@ const filteredProducts = products.filter((product) => {
       0
     );
 
+  const salesSearchTerm = salesSearch.trim().toLowerCase();
+  const filteredSales = soldItems.filter((sale) => {
+    if (!salesSearchTerm) return true;
+    return [
+      sale.id,
+      sale.soldTo || "Walk-in sale",
+      sale.soldDate,
+      sale.soldDate ? formatDisplayDate(sale.soldDate) : "",
+      sale.paymentMethod,
+      getSaleTotal(sale),
+      formatCurrency(getSaleTotal(sale)),
+    ].some((value) => String(value ?? "").toLowerCase().includes(salesSearchTerm));
+  });
+
   return (
     <div className="sold-management-page">
       <header className="sold-management-header">
@@ -1034,12 +1049,34 @@ const filteredProducts = products.filter((product) => {
       {showSales && <section className="sold-list" id="sold-sales-history">
           <div className="sold-list-header">
             <h2>Sales</h2>
-            <span>{soldItems.length} records</span>
+            <span>{filteredSales.length} of {soldItems.length} records</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0" }}>
+            <input
+              type="search"
+              className="sold-catalog-search"
+              style={{ flex: 1, minWidth: 0, width: "100%", margin: 0, padding: "12px 15px", border: "1px solid #d1d5db", borderRadius: 8, boxSizing: "border-box" }}
+              aria-label="Search sales records"
+              placeholder="Search sales records..."
+              value={salesSearch}
+              onChange={(event) => {
+                setSalesSearch(event.target.value);
+                closeActionMenu();
+              }}
+            />
+            {salesSearch && (
+              <button type="button" className="sold-cancel-button" onClick={() => {
+                setSalesSearch("");
+                closeActionMenu();
+              }}>Clear</button>
+            )}
           </div>
           {loading ? (
             <p className="sold-list-message" role="status">Loading sold items…</p>
-          ) : soldItems.length === 0 ? (
-            <p className="sold-list-message">No sold items recorded yet.</p>
+          ) : filteredSales.length === 0 ? (
+            <p className="sold-list-message">
+              {salesSearchTerm ? "No matching sales records found." : "No sold items recorded yet."}
+            </p>
           ) : (
             <div className="sold-table-wrap">
               <table className="sold-table">
@@ -1053,7 +1090,7 @@ const filteredProducts = products.filter((product) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {soldItems.map((sale) => {
+                  {filteredSales.map((sale) => {
                     return (
                       <tr key={sale.id}>
                         <td>{formatDisplayDate(sale.soldDate)}</td>
@@ -1275,6 +1312,7 @@ const filteredProducts = products.filter((product) => {
                   <option value="Cash">Cash</option>
                   <option value="GCash">GCash</option>
                   <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Credit Card">Credit Card</option>
                 </select>
               </label>
             </div>
