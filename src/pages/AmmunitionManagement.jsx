@@ -32,6 +32,7 @@ const EMPTY_AMMUNITION_ITEM = {
   initialStock: "0",
   initialStockUnitCost: "0",
 };
+const AMMUNITION_COST_STOCK_PIN = "1226";
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-PH", {
     style: "currency",
@@ -90,13 +91,24 @@ export default function AmmunitionManagement() {
   const [newAmmunitionItem, setNewAmmunitionItem] = useState(
     EMPTY_AMMUNITION_ITEM
   );
+  const [createFormPin, setCreateFormPin] = useState("");
+  const [createFormPinPromptOpen, setCreateFormPinPromptOpen] = useState(false);
+  const [createFormPinVerified, setCreateFormPinVerified] = useState(false);
+  const [createFormPinError, setCreateFormPinError] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [success, setSuccess] = useState("");
   const [openMenuId, setOpenMenuId] = useState(null);
   const [menuPosition, setMenuPosition] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
+  const [editCostPin, setEditCostPin] = useState("");
+  const [editCostPinPromptOpen, setEditCostPinPromptOpen] = useState(false);
+  const [editCostPinVerified, setEditCostPinVerified] = useState(false);
+  const [editCostPinError, setEditCostPinError] = useState("");
   const [stockItem, setStockItem] = useState(null);
+  const [stockFormPin, setStockFormPin] = useState("");
+  const [stockFormPinVerified, setStockFormPinVerified] = useState(false);
+  const [stockFormPinError, setStockFormPinError] = useState("");
   const [viewingItem, setViewingItem] = useState(null);
   const [viewingMovementsItem, setViewingMovementsItem] = useState(null);
   const [stockMovements, setStockMovements] = useState([]);
@@ -411,9 +423,54 @@ export default function AmmunitionManagement() {
 
   const handleStartAddStock = (item) => {
     closeMenu();
+    resetStockFormPin();
     setError("");
     setSuccess("");
     setStockItem(item);
+  };
+
+  const resetStockFormPin = () => {
+    setStockFormPin("");
+    setStockFormPinVerified(false);
+    setStockFormPinError("");
+  };
+
+  const closeStockForm = () => {
+    setStockItem(null);
+    resetStockFormPin();
+    setError("");
+  };
+
+  const handleVerifyStockFormPin = () => {
+    if (stockFormPin !== AMMUNITION_COST_STOCK_PIN) {
+      setStockFormPinError("Incorrect PIN. Please try again.");
+      return;
+    }
+
+    setStockFormPinError("");
+    setStockFormPinVerified(true);
+  };
+
+  const resetCreateFormPin = () => {
+    setCreateFormPin("");
+    setCreateFormPinPromptOpen(false);
+    setCreateFormPinVerified(false);
+    setCreateFormPinError("");
+  };
+
+  const closeCreateForm = () => {
+    setShowCreateForm(false);
+    resetCreateFormPin();
+  };
+
+  const handleVerifyCreateFormPin = () => {
+    if (createFormPin !== AMMUNITION_COST_STOCK_PIN) {
+      setCreateFormPinError("Incorrect PIN. Please try again.");
+      return;
+    }
+
+    setCreateFormPinError("");
+    setCreateFormPinVerified(true);
   };
 
   const handleViewItem = (item) => {
@@ -423,6 +480,7 @@ export default function AmmunitionManagement() {
 
   const handleCreateItem = async (event) => {
     event.preventDefault();
+    resetCreateFormPin();
     setError("");
     setSuccess("");
 
@@ -433,7 +491,6 @@ export default function AmmunitionManagement() {
       newAmmunitionItem.initialStockUnitCost
     );
     if (
-      newAmmunitionItem.initialStockUnitCost === "" ||
       !Number.isFinite(initialStockUnitCost) ||
       initialStockUnitCost < 0
     ) {
@@ -478,8 +535,31 @@ export default function AmmunitionManagement() {
     }
   };
 
+  const resetEditCostPin = () => {
+    setEditCostPin("");
+    setEditCostPinPromptOpen(false);
+    setEditCostPinVerified(false);
+    setEditCostPinError("");
+  };
+
+  const closeEditForm = () => {
+    setEditingItem(null);
+    resetEditCostPin();
+  };
+
+  const handleVerifyEditCostPin = () => {
+    if (editCostPin !== AMMUNITION_COST_STOCK_PIN) {
+      setEditCostPinError("Incorrect PIN. Please try again.");
+      return;
+    }
+
+    setEditCostPinError("");
+    setEditCostPinVerified(true);
+  };
+
   const handleStartRename = (item) => {
     closeMenu();
+    resetEditCostPin();
     const inventoryId = getAmmunitionInventoryId(
       item.inventoryName || item.name
     );
@@ -606,10 +686,10 @@ export default function AmmunitionManagement() {
           ? `Updated ${editingName.trim()} and recorded ${stockOutAmount} units stocked out.`
           : `Updated ${editingName.trim()}.`
       );
-      setEditingItem(null);
+      closeEditForm();
       setEditingName("");
       setEditingPrice("");
-      setEditingStockCost("");
+      setEditingStockUnitCost("");
       setEditingStockOutAmount("");
       setStockOutReason("");
     } catch (saveError) {
@@ -714,7 +794,7 @@ export default function AmmunitionManagement() {
         ...current,
         [inventoryName]: "",
       }));
-      setStockItem(null);
+      closeStockForm();
       setSuccess(
         `Added ${amount} ${getAmmunitionUnitLabel(
           ammunitionName,
@@ -1048,7 +1128,12 @@ export default function AmmunitionManagement() {
               onClick={() => {
                 setError("");
                 setSuccess("");
-                setShowCreateForm((current) => !current);
+                if (showCreateForm) {
+                  closeCreateForm();
+                } else {
+                  resetCreateFormPin();
+                  setShowCreateForm(true);
+                }
               }}
             >
               Add ammunition item
@@ -1072,7 +1157,7 @@ export default function AmmunitionManagement() {
           className="ammunition-modal-close"
           disabled={creating}
           onClick={() => {
-            setShowCreateForm(false);
+            closeCreateForm();
             setError("");
           }}
           aria-label="Close form"
@@ -1136,45 +1221,112 @@ export default function AmmunitionManagement() {
                   required
                 />
               </label>
-              <label>
-                Starting stock ({startingStockUnit})
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={newAmmunitionItem.initialStock}
-                  onChange={(event) =>
-                    setNewAmmunitionItem((current) => ({
-                      ...current,
-                      initialStock: event.target.value,
-                    }))
-                  }
-                  required
-                />
-              </label>
-              <label>
-                Cost per {startingStockCostUnit} (₱)
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={newAmmunitionItem.initialStockUnitCost}
-                  onChange={(event) =>
-                    setNewAmmunitionItem((current) => ({
-                      ...current,
-                      initialStockUnitCost: event.target.value,
-                    }))
-                  }
-                  required
-                />
-              </label>
-              <p className="ammunition-create-total">
-                Total cost of starting stock:{" "}
-                {formatCurrency(
-                  Number(newAmmunitionItem.initialStock) *
-                    Number(newAmmunitionItem.initialStockUnitCost)
+              <div className="ammunition-create-access">
+                {!createFormPinVerified && (
+                  <>
+                    <button
+                      className="ammunition-set-cost-stock-button"
+                      type="button"
+                      aria-expanded={createFormPinPromptOpen}
+                      aria-controls="create-ammunition-cost-stock-pin"
+                      onClick={() => {
+                        setCreateFormPinError("");
+                        setCreateFormPinPromptOpen(true);
+                      }}
+                    >
+                      Set Cost &amp; Stock
+                    </button>
+                    {createFormPinPromptOpen && (
+                      <div
+                        id="create-ammunition-cost-stock-pin"
+                        className="ammunition-create-pin"
+                      >
+                        <label htmlFor="create-ammunition-pin">
+                          Four-digit PIN
+                          <input
+                            id="create-ammunition-pin"
+                            type="password"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            autoFocus
+                            maxLength="4"
+                            value={createFormPin}
+                            aria-invalid={Boolean(createFormPinError)}
+                            onChange={(event) => {
+                              setCreateFormPin(
+                                event.target.value.replace(/\D/g, "").slice(0, 4)
+                              );
+                              setCreateFormPinError("");
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                handleVerifyCreateFormPin();
+                              }
+                            }}
+                          />
+                        </label>
+                        <button
+                          className="ammunition-create-pin-verify"
+                          type="button"
+                          onClick={handleVerifyCreateFormPin}
+                        >
+                          Verify PIN
+                        </button>
+                        {createFormPinError && (
+                          <p
+                            className="ammunition-create-pin-error"
+                            role="alert"
+                          >
+                            {createFormPinError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
-              </p>
+              </div>
+              {createFormPinVerified && (
+                <>
+                  <label>
+                    Starting stock ({startingStockUnit})
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={newAmmunitionItem.initialStock}
+                      onChange={(event) =>
+                        setNewAmmunitionItem((current) => ({
+                          ...current,
+                          initialStock: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    Cost per {startingStockCostUnit} (₱)
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={newAmmunitionItem.initialStockUnitCost}
+                      onChange={(event) =>
+                        setNewAmmunitionItem((current) => ({
+                          ...current,
+                          initialStockUnitCost: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <p className="ammunition-create-total">
+                    Total cost of starting stock:{" "}
+                    {formatCurrency(
+                      Number(newAmmunitionItem.initialStock) *
+                        Number(newAmmunitionItem.initialStockUnitCost)
+                    )}
+                  </p>
+                </>
+              )}
             </div>
             <div className="ammunition-create-actions">
               <button
@@ -1182,7 +1334,7 @@ export default function AmmunitionManagement() {
                 type="button"
                 onClick={() => {
                   setNewAmmunitionItem(EMPTY_AMMUNITION_ITEM);
-                  setShowCreateForm(false);
+                  closeCreateForm();
                   setError("");
                 }}
                 disabled={creating}
@@ -1213,7 +1365,7 @@ export default function AmmunitionManagement() {
                   type="button"
                   className="ammunition-modal-close"
                   disabled={Boolean(savingName)}
-                  onClick={() => setStockItem(null)}
+                  onClick={closeStockForm}
                   aria-label="Close form"
                 >
                   ×
@@ -1223,92 +1375,148 @@ export default function AmmunitionManagement() {
                 className="ammunition-stock-form"
                 onSubmit={(event) => {
                   event.preventDefault();
+                  if (!stockFormPinVerified) {
+                    handleVerifyStockFormPin();
+                    return;
+                  }
                   handleAddStock(stockItem.name, stockItemInventoryName);
                 }}
               >
-                <label htmlFor="add-stock-quantity">
-                  Quantity to add ({stockItemUnit})
-                  <input
-                    id="add-stock-quantity"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={stockInputs[stockItem.name] || ""}
-                    onChange={(event) =>
-                      setStockInputs((current) => ({
-                        ...current,
-                        [stockItem.name]: event.target.value,
-                      }))
-                    }
-                    required
-                    disabled={Boolean(savingName)}
-                  />
-                </label>
-                <label htmlFor="add-stock-purchase-cost">
-                  Total purchase cost (₱)
-                  <input
-                    id="add-stock-purchase-cost"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={stockPurchaseCosts[stockItemInventoryName] || ""}
-                    onChange={(event) =>
-                      setStockPurchaseCosts((current) => ({
-                        ...current,
-                        [stockItemInventoryName]: event.target.value,
-                      }))
-                    }
-                    required
-                    disabled={Boolean(savingName)}
-                  />
-                </label>
-                {stockItemNeedsOpeningCost && (
-                  <p className="ammunition-form-error" role="alert">
-                    Set the current stock cost in Edit before adding stock.
-                  </p>
+                {!stockFormPinVerified ? (
+                  <>
+                    <div className="ammunition-create-pin">
+                      <label htmlFor="add-stock-pin">
+                        Four-digit PIN
+                        <input
+                          id="add-stock-pin"
+                          type="password"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          autoFocus
+                          maxLength="4"
+                          value={stockFormPin}
+                          aria-invalid={Boolean(stockFormPinError)}
+                          onChange={(event) => {
+                            setStockFormPin(
+                              event.target.value.replace(/\D/g, "").slice(0, 4)
+                            );
+                            setStockFormPinError("");
+                          }}
+                        />
+                      </label>
+                    </div>
+                    {stockFormPinError && (
+                      <p className="ammunition-create-pin-error" role="alert">
+                        {stockFormPinError}
+                      </p>
+                    )}
+                    <div className="ammunition-create-actions">
+                      <button
+                        className="ammunition-create-cancel"
+                        type="button"
+                        onClick={closeStockForm}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="ammunition-create-pin-verify"
+                        type="submit"
+                      >
+                        Verify PIN
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor="add-stock-quantity">
+                      Quantity to add ({stockItemUnit})
+                      <input
+                        id="add-stock-quantity"
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={stockInputs[stockItem.name] || ""}
+                        onChange={(event) =>
+                          setStockInputs((current) => ({
+                            ...current,
+                            [stockItem.name]: event.target.value,
+                          }))
+                        }
+                        required
+                        disabled={Boolean(savingName)}
+                      />
+                    </label>
+                    <label htmlFor="add-stock-purchase-cost">
+                      Total purchase cost (₱)
+                      <input
+                        id="add-stock-purchase-cost"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={stockPurchaseCosts[stockItemInventoryName] || ""}
+                        onChange={(event) =>
+                          setStockPurchaseCosts((current) => ({
+                            ...current,
+                            [stockItemInventoryName]: event.target.value,
+                          }))
+                        }
+                        required
+                        disabled={Boolean(savingName)}
+                      />
+                    </label>
+                    {stockItemNeedsOpeningCost && (
+                      <p className="ammunition-form-error" role="alert">
+                        Set the current stock cost in Edit before adding stock.
+                      </p>
+                    )}
+                    {!stockItemNeedsOpeningCost &&
+                      Number(stockInputs[stockItem.name]) > 0 &&
+                      stockPurchaseCosts[stockItemInventoryName] !== "" &&
+                      stockPurchaseCosts[stockItemInventoryName] != null &&
+                      Number.isFinite(
+                        Number(stockPurchaseCosts[stockItemInventoryName])
+                      ) && (
+                        <p className="ammunition-cost-preview">
+                          Estimated average cost:{" "}
+                          {formatCurrency(
+                            (stockItemCurrentStock *
+                              (stockItemUnitCost || 0) +
+                              Number(
+                                stockPurchaseCosts[stockItemInventoryName]
+                              )) /
+                              (stockItemCurrentStock +
+                                Number(stockInputs[stockItem.name]))
+                          )}{" "}
+                          / {stockItemCostUnit}
+                        </p>
+                      )}
+                    {error && (
+                      <p className="ammunition-form-error" role="alert">
+                        {error}
+                      </p>
+                    )}
+                    <div className="ammunition-create-actions">
+                      <button
+                        className="ammunition-create-cancel"
+                        type="button"
+                        onClick={closeStockForm}
+                        disabled={Boolean(savingName)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={
+                          Boolean(savingName) || stockItemNeedsOpeningCost
+                        }
+                      >
+                        {savingName === stockItem.name
+                          ? "Saving..."
+                          : "Add stock"}
+                      </button>
+                    </div>
+                  </>
                 )}
-                {!stockItemNeedsOpeningCost &&
-                  Number(stockInputs[stockItem.name]) > 0 &&
-                  stockPurchaseCosts[stockItemInventoryName] !== "" &&
-                  stockPurchaseCosts[stockItemInventoryName] != null &&
-                  Number.isFinite(
-                    Number(stockPurchaseCosts[stockItemInventoryName])
-                  ) && (
-                    <p className="ammunition-cost-preview">
-                      Estimated average cost:{" "}
-                      {formatCurrency(
-                        (stockItemCurrentStock *
-                          (stockItemUnitCost || 0) +
-                          Number(stockPurchaseCosts[stockItemInventoryName])) /
-                          (stockItemCurrentStock +
-                            Number(stockInputs[stockItem.name]))
-                      )}{" "}
-                      / {stockItemCostUnit}
-                    </p>
-                  )}
-                {error && (
-                  <p className="ammunition-form-error" role="alert">
-                    {error}
-                  </p>
-                )}
-                <div className="ammunition-create-actions">
-                  <button
-                    className="ammunition-create-cancel"
-                    type="button"
-                    onClick={() => setStockItem(null)}
-                    disabled={Boolean(savingName)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={
-                      Boolean(savingName) || stockItemNeedsOpeningCost
-                    }
-                  >
-                    {savingName === stockItem.name ? "Saving..." : "Add stock"}
-                  </button>
-                </div>
               </form>
             </section>
           </div>,
@@ -1330,7 +1538,7 @@ export default function AmmunitionManagement() {
                     type="button"
                     className="ammunition-modal-close"
                     disabled={itemActionLoading}
-                    onClick={() => setEditingItem(null)}
+                    onClick={closeEditForm}
                     aria-label="Close form"
                   >
                     ×
@@ -1373,32 +1581,104 @@ export default function AmmunitionManagement() {
                   </label>
                   {!editingItem.targetBoard && editingCurrentStock > 0 && (
                     <>
-                      <label htmlFor="edit-current-stock-unit-cost">
-                        Cost per {editingCostUnit} (₱)
-                        <input
-                          id="edit-current-stock-unit-cost"
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={editingStockUnitCost}
-                          onChange={(event) =>
-                            setEditingStockUnitCost(event.target.value)
-                          }
-                          required
-                          disabled={itemActionLoading}
-                        />
-                      </label>
-                      <p className="ammunition-cost-preview">
-                        Total cost of current stock:{" "}
-                        {editingStockUnitCost === "" ||
-                        !Number.isFinite(Number(editingStockUnitCost)) ||
-                        Number(editingStockUnitCost) < 0
-                          ? "—"
-                          : formatCurrency(
-                              editingCurrentStock *
-                                Number(editingStockUnitCost)
-                            )}
-                      </p>
+                      {!editCostPinVerified && (
+                        <div className="ammunition-edit-cost-access">
+                          <button
+                            className="ammunition-set-cost-button"
+                            type="button"
+                            aria-expanded={editCostPinPromptOpen}
+                            aria-controls="edit-ammunition-cost-pin"
+                            onClick={() => {
+                              setEditCostPinError("");
+                              setEditCostPinPromptOpen(true);
+                            }}
+                            disabled={itemActionLoading}
+                          >
+                            Set Cost per {editingCostUnit}
+                          </button>
+                          {editCostPinPromptOpen && (
+                            <div
+                              id="edit-ammunition-cost-pin"
+                              className="ammunition-create-pin"
+                            >
+                              <label htmlFor="edit-ammunition-pin">
+                                Four-digit PIN
+                                <input
+                                  id="edit-ammunition-pin"
+                                  type="password"
+                                  inputMode="numeric"
+                                  autoComplete="off"
+                                  autoFocus
+                                  maxLength="4"
+                                  value={editCostPin}
+                                  aria-invalid={Boolean(editCostPinError)}
+                                  onChange={(event) => {
+                                    setEditCostPin(
+                                      event.target.value
+                                        .replace(/\D/g, "")
+                                        .slice(0, 4)
+                                    );
+                                    setEditCostPinError("");
+                                  }}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      handleVerifyEditCostPin();
+                                    }
+                                  }}
+                                  disabled={itemActionLoading}
+                                />
+                              </label>
+                              <button
+                                className="ammunition-set-cost-button"
+                                type="button"
+                                onClick={handleVerifyEditCostPin}
+                                disabled={itemActionLoading}
+                              >
+                                Verify PIN
+                              </button>
+                            </div>
+                          )}
+                          {editCostPinError && (
+                            <p
+                              className="ammunition-form-error"
+                              role="alert"
+                            >
+                              {editCostPinError}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {editCostPinVerified && (
+                        <>
+                          <label htmlFor="edit-current-stock-unit-cost">
+                            Cost per {editingCostUnit} (₱)
+                            <input
+                              id="edit-current-stock-unit-cost"
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={editingStockUnitCost}
+                              onChange={(event) =>
+                                setEditingStockUnitCost(event.target.value)
+                              }
+                              required
+                              disabled={itemActionLoading}
+                            />
+                          </label>
+                          <p className="ammunition-cost-preview">
+                            Total cost of current stock:{" "}
+                            {editingStockUnitCost === "" ||
+                            !Number.isFinite(Number(editingStockUnitCost)) ||
+                            Number(editingStockUnitCost) < 0
+                              ? "—"
+                              : formatCurrency(
+                                  editingCurrentStock *
+                                    Number(editingStockUnitCost)
+                                )}
+                          </p>
+                        </>
+                      )}
                     </>
                   )}
                   {!editingItem.targetBoard && editingCurrentStock === 0 && (
@@ -1450,7 +1730,7 @@ export default function AmmunitionManagement() {
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingItem(null);
+                        closeEditForm();
                         setEditingPrice("");
                       }}
                       disabled={itemActionLoading}

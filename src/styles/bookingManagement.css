@@ -248,6 +248,12 @@
   box-shadow: 0 10px 35px rgba(0, 0, 0, 0.2);
 }
 
+.booking-completion-form-card > p {
+  margin: -8px 0 18px;
+  color: #4b5563;
+  line-height: 1.5;
+}
+
 .form-header {
   display: flex;
   justify-content: space-between;

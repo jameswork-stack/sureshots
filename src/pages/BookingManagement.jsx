@@ -46,6 +46,7 @@ const getDiscountedPrice = (price, discountPercent) => {
 };
 
 const LEGACY_MEMBER_OPTION = "__existing_booking_member__";
+const BOOKING_PAYMENT_METHODS = ["Cash", "GCash", "Bank Transfer"];
 const OPENING_TIME_MINUTES = 10 * 60;
 const CLOSING_TIME_MINUTES = 19 * 60;
 
@@ -163,6 +164,9 @@ const [selectedRangePackageItems, setSelectedRangePackageItems] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [completionError, setCompletionError] = useState("");
+  const [completingBooking, setCompletingBooking] = useState(null);
+  const [completionPaymentMethod, setCompletionPaymentMethod] = useState("");
+  const [completionSaving, setCompletionSaving] = useState(false);
 
   const timeSlots = createBookingTimeSlots(booking.durationMinutes);
   const managedPackageCategories = [
@@ -1020,19 +1024,33 @@ if (
 // MARK BOOKING AS COMPLETE
 // ================================
 
-const handleCompleteBooking = async (id) => {
-  const confirmed = window.confirm(
-    "Are you sure you want to mark this booking as completed?"
-  );
+const handleStartCompleteBooking = (bookingToComplete) => {
+  setCompletingBooking(bookingToComplete);
+  setCompletionPaymentMethod("");
+  setCompletionError("");
+  setOpenMenuId(null);
+  setMenuPosition(null);
+};
 
-  if (!confirmed) {
+const handleCloseCompletionForm = () => {
+  setCompletingBooking(null);
+  setCompletionPaymentMethod("");
+  setCompletionError("");
+};
+
+const handleCompleteBooking = async (event) => {
+  event.preventDefault();
+  if (!completingBooking) return;
+
+  if (!BOOKING_PAYMENT_METHODS.includes(completionPaymentMethod)) {
+    setCompletionError("Select a payment method.");
     return;
   }
 
+  setCompletionSaving(true);
   setCompletionError("");
-
   try {
-    const bookingRef = doc(db, "bookings", id);
+    const bookingRef = doc(db, "bookings", completingBooking.id);
     await runTransaction(db, async (transaction) => {
       const bookingSnapshot = await transaction.get(bookingRef);
       if (!bookingSnapshot.exists()) {
@@ -1051,16 +1069,19 @@ const handleCompleteBooking = async (id) => {
         {
           type: "booking",
           reason: "Booking completed",
-          referenceId: id,
+          referenceId: completingBooking.id,
         }
       );
       transaction.update(bookingRef, {
         status: "Completed",
         completedAt: serverTimestamp(),
+        paymentMethod: completionPaymentMethod,
         ...inventoryCosts,
       });
     });
 
+    setCompletingBooking(null);
+    setCompletionPaymentMethod("");
     setOpenMenuId(null);
     setMenuPosition(null);
 
@@ -1080,6 +1101,8 @@ const handleCompleteBooking = async (id) => {
           : "Failed to mark booking as completed."
       );
     }
+  } finally {
+    setCompletionSaving(false);
   }
 };
 
@@ -1403,11 +1426,6 @@ const handleCancelBooking = async (id) => {
         </button>
 
       </div>
-      {completionError && (
-        <p className="booking-error" role="alert">
-          {completionError}
-        </p>
-      )}
       {/* =========================
           BOOKING LIST
       ========================== */}
@@ -1644,7 +1662,7 @@ const handleCancelBooking = async (id) => {
                   type="button"
                   role="menuitem"
                   onClick={() =>
-                    handleCompleteBooking(selectedBooking.id)
+                    handleStartCompleteBooking(selectedBooking)
                   }
                 >
                   Mark as Complete
@@ -2307,6 +2325,80 @@ const handleCancelBooking = async (id) => {
 
       )}
 
+      {completingBooking && (
+        <div className="booking-overlay">
+          <section
+            className="booking-form-card booking-completion-form-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Complete booking"
+          >
+            <div className="form-header">
+              <h2>Complete Booking</h2>
+              <button
+                className="close-btn"
+                type="button"
+                onClick={handleCloseCompletionForm}
+                disabled={completionSaving}
+                aria-label="Close payment form"
+              >
+                ×
+              </button>
+            </div>
+            <p>
+              Select the payment method for{" "}
+              <strong>{completingBooking.bookName}</strong> before marking it
+              complete.
+            </p>
+            <form onSubmit={handleCompleteBooking}>
+              <div className="form-group">
+                <label htmlFor="booking-completion-payment-method">
+                  Payment Method
+                </label>
+                <select
+                  id="booking-completion-payment-method"
+                  value={completionPaymentMethod}
+                  onChange={(event) =>
+                    setCompletionPaymentMethod(event.target.value)
+                  }
+                  required
+                  disabled={completionSaving}
+                >
+                  <option value="">Select a payment method</option>
+                  {BOOKING_PAYMENT_METHODS.map((method) => (
+                    <option key={method} value={method}>
+                      {method}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {completionError && (
+                <p className="booking-error" role="alert">
+                  {completionError}
+                </p>
+              )}
+              <div className="form-actions">
+                <button
+                  className="cancel-btn"
+                  type="button"
+                  onClick={handleCloseCompletionForm}
+                  disabled={completionSaving}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="save-btn"
+                  type="submit"
+                  disabled={completionSaving || !completionPaymentMethod}
+                >
+                  {completionSaving ? "Completing..." : "Mark as Complete"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
       {viewingBooking && (
   <div className="booking-overlay">
     <div className="booking-view-card">
@@ -2370,6 +2462,13 @@ const handleCancelBooking = async (id) => {
               {viewingBooking.status || "-"}
             </strong>
           </div>
+
+          {viewingBooking.paymentMethod && (
+            <div className="view-item">
+              <span>Payment Method</span>
+              <strong>{viewingBooking.paymentMethod}</strong>
+            </div>
+          )}
 
           <div className="view-item">
             <span>
@@ -2584,6 +2683,12 @@ const handleCancelBooking = async (id) => {
                 <dt>Status</dt>
                 <dd>{printingBooking.status || "-"}</dd>
               </div>
+              {printingBooking.paymentMethod && (
+                <div>
+                  <dt>Payment Method</dt>
+                  <dd>{printingBooking.paymentMethod}</dd>
+                </div>
+              )}
               <div>
                 <dt>Booking Date</dt>
                 <dd>{formatDisplayDate(printingBooking.bookDate)}</dd>

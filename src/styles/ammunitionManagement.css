@@ -197,6 +197,46 @@
   font-weight: 650;
 }
 
+.ammunition-create-access {
+  grid-column: 1 / -1;
+}
+
+.ammunition-set-cost-stock-button,
+.ammunition-create-pin-verify {
+  min-height: 37px;
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 13px;
+  background: #172033;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ammunition-set-cost-stock-button:hover,
+.ammunition-create-pin-verify:hover {
+  background: #334155;
+}
+
+.ammunition-create-pin {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ammunition-create-pin label {
+  width: min(100%, 220px);
+}
+
+.ammunition-create-pin-error {
+  margin: 0 0 10px;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
 .ammunition-create-total {
   grid-column: 1 / -1;
   margin: 0;
@@ -241,6 +281,17 @@
   opacity: 0.65;
 }
 
+@media (max-width: 600px) {
+  .ammunition-create-pin {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ammunition-create-pin label {
+    width: 100%;
+  }
+}
+
 .ammunition-rename-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -249,6 +300,21 @@
   padding: 14px 22px;
   border-bottom: 1px solid #edf1f5;
   background: #f8fafc;
+}
+
+.ammunition-edit-cost-access {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: 10px;
+}
+
+.ammunition-edit-cost-access .ammunition-create-pin {
+  margin-top: 0;
+}
+
+.ammunition-edit-cost-access .ammunition-form-error {
+  margin: 0;
 }
 
 .ammunition-rename-form label {

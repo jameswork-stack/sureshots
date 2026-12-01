@@ -580,6 +580,13 @@ export default function BookingHistory() {
             </strong>
           </div>
 
+          {viewingBooking.paymentMethod && (
+            <div className="history-view-item">
+              <span>Payment Method</span>
+              <strong>{viewingBooking.paymentMethod}</strong>
+            </div>
+          )}
+
           <div className="history-view-item">
             <span>Booking Price</span>
             <strong>
@@ -762,6 +769,12 @@ export default function BookingHistory() {
                   <dt>Status</dt>
                   <dd>{printingBooking.status || "-"}</dd>
                 </div>
+                {printingBooking.paymentMethod && (
+                  <div>
+                    <dt>Payment Method</dt>
+                    <dd>{printingBooking.paymentMethod}</dd>
+                  </div>
+                )}
                 <div>
                   <dt>Booking Date</dt>
                   <dd>{formatDisplayDate(printingBooking.bookDate)}</dd>
