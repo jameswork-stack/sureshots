@@ -820,6 +820,7 @@
                           <th>Product Name</th>
                           <th>Details</th>
                           <th>Price</th>
+                          <th>Cost per Unit</th>
                           <th>Stock</th>
                           <th>Barcode</th>
                           <th>Action</th>
@@ -831,6 +832,11 @@
                             <td>{product.productName}</td>
                             <td>{product.details}</td>
                             <td>{formatCurrency(Number(product.price) || 0)}</td>
+                            <td>
+                              {validCost(product.unitCost)
+                                ? formatCurrency(product.unitCost)
+                                : "Not set"}
+                            </td>
                             <td>{product.stock}</td>
                             <td>{product.barcode || "-"}</td>
                             <td className="product-action-cell">

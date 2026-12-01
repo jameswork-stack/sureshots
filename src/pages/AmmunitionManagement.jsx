@@ -2001,7 +2001,7 @@ export default function AmmunitionManagement() {
                   <th>Inventory item</th>
                   <th>Price</th>
                   <th>In stock</th>
-                  <th>Avg. cost / unit</th>
+                  <th>Cost per unit</th>
                   <th>Actions</th>
                 </tr>
               </thead>
