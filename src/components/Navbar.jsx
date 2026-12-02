@@ -80,40 +80,41 @@ export default function Navbar() {
         </button>
       </div>
 
-      <nav className="sidebar-nav" id="primary-navigation">
-
-        <NavLink
-          to="/dashboard"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Dashboard
-        </NavLink>
-
-        <NavLink
-          to="/bookings"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Booking Management
-        </NavLink>
-
-        <NavLink
-          to="/sold-management"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Point of Sale
-        </NavLink>
+      <nav className="sidebar-nav" id="primary-navigation" aria-label="Primary navigation">
+        <div className="nav-section">
+          <p className="nav-section-label">Operations</p>
+          <NavLink
+            to="/dashboard"
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/bookings"
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            Booking Management
+          </NavLink>
+          <NavLink
+            to="/sold-management"
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            Point of Sale
+          </NavLink>
+        </div>
 
         {canSeeManagementLinks && (
-          <>
+          <div className="nav-section">
+            <p className="nav-section-label">Inventory</p>
             <NavLink
               to="/product"
               onClick={closeMenu}
@@ -143,46 +144,42 @@ export default function Navbar() {
             >
               Ammunition Management
             </NavLink>
-          </>
+          </div>
         )}
 
-        
-        <NavLink
-          to="/members"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Members
-        </NavLink>
-
-        <NavLink
-          to="/booking-history"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Booking History
-        </NavLink>
-
-        <NavLink
-          to="/attendance"
-          onClick={closeMenu}
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Attendance
-        </NavLink>
-
-        
-
+        <div className="nav-section">
+          <p className="nav-section-label">People &amp; Records</p>
+          <NavLink
+            to="/members"
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            Members
+          </NavLink>
+          <NavLink
+            to="/booking-history"
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            Booking History
+          </NavLink>
+          <NavLink
+            to="/attendance"
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              isActive ? "nav-link active" : "nav-link"
+            }
+          >
+            Attendance
+          </NavLink>
+        </div>
       </nav>
 
       <div className="sidebar-bottom">
-
         <button
           className="logout-button"
           onClick={handleLogout}
