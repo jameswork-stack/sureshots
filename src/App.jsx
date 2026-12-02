@@ -5,6 +5,7 @@ import {
   Route,
   Navigate,
   Outlet,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 import { collection, getDocs } from "firebase/firestore";
@@ -24,6 +25,11 @@ import PackageManagement from "./pages/PackageManagement";
 import AmmunitionManagement from "./pages/AmmunitionManagement";
 import Product from "./pages/Product";
 import "./styles/dashboardAccess.css";
+import {
+  grantInventoryAccess,
+  INVENTORY_ACCESS_KEY,
+  INVENTORY_PIN,
+} from "./utils/inventoryAccess";
 
 const pageBackgroundStyle = {
   backgroundImage: `url(${backgroundImage})`,
@@ -35,9 +41,11 @@ const pageBackgroundStyle = {
 };
 
 function MainLayout({ children }) {
+  const location = useLocation();
+
   return (
     <div className="app-layout">
-      <Navbar />
+      <Navbar key={location.pathname} />
 
       <main
         className="main-content"
@@ -147,6 +155,69 @@ function DashboardAccess() {
   );
 }
 
+function InventoryAccess({ children }) {
+  const navigate = useNavigate();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [unlocked, setUnlocked] = useState(
+    () => sessionStorage.getItem(INVENTORY_ACCESS_KEY) === "true"
+  );
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    setError("");
+
+    if (code.trim() !== INVENTORY_PIN) {
+      setError("Incorrect inventory PIN.");
+      return;
+    }
+
+    grantInventoryAccess();
+    setUnlocked(true);
+  };
+
+  if (unlocked) return children;
+
+  return (
+    <div className="dashboard-access-page">
+      <form
+        className="dashboard-access-card"
+        onSubmit={handleSubmit}
+        autoComplete="off"
+      >
+        <h1>Inventory Access</h1>
+        <p>Enter the PIN to access inventory management.</p>
+        <label htmlFor="inventory-access-pin">PIN</label>
+        <input
+          id="inventory-access-pin"
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          autoFocus
+          required
+        />
+        {error && (
+          <p className="dashboard-access-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dashboard-access-actions">
+          <button
+            type="button"
+            className="dashboard-access-back"
+            onClick={() => navigate("/bookings")}
+          >
+            Back to Bookings
+          </button>
+          <button type="submit">Continue</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -189,27 +260,33 @@ export default function App() {
         <Route
           path="/product"
           element={
-            <MainLayout>
-              <Product />
-            </MainLayout>
+            <InventoryAccess>
+              <MainLayout>
+                <Product />
+              </MainLayout>
+            </InventoryAccess>
           }
         />
 
         <Route
           path="/package-management"
           element={
-            <MainLayout>
-              <PackageManagement />
-            </MainLayout>
+            <InventoryAccess>
+              <MainLayout>
+                <PackageManagement />
+              </MainLayout>
+            </InventoryAccess>
           }
         />
 
         <Route
           path="/ammunition-management"
           element={
-            <MainLayout>
-              <AmmunitionManagement />
-            </MainLayout>
+            <InventoryAccess>
+              <MainLayout>
+                <AmmunitionManagement />
+              </MainLayout>
+            </InventoryAccess>
           }
         />
 

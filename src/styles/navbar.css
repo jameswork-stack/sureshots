@@ -93,6 +93,77 @@
   transition: background-color 0.18s ease, color 0.18s ease;
 }
 
+.inventory-access-trigger {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #704458;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.inventory-access-trigger:hover {
+  background: #fff0f6;
+  color: #9d174d;
+}
+
+.inventory-access-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #f5d2df;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.inventory-access-form label {
+  color: #704458;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inventory-access-form input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #e8c2d1;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.inventory-access-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.inventory-access-actions button {
+  flex: 1;
+  padding: 8px 6px;
+  border: 1px solid #f2c3d6;
+  border-radius: 7px;
+  background: #fff0f6;
+  color: #9d174d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inventory-access-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
 .nav-link:hover {
   background: #fff0f6;
   color: #9d174d;
@@ -106,6 +177,9 @@
 }
 
 .nav-link:focus-visible,
+.inventory-access-trigger:focus-visible,
+.inventory-access-form input:focus-visible,
+.inventory-access-actions button:focus-visible,
 .mobile-menu-toggle:focus-visible,
 .logout-button:focus-visible {
   outline: 3px solid rgba(219, 39, 119, 0.35);
