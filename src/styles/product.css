@@ -344,6 +344,45 @@
   }
 }
 
+/* PRODUCT CATEGORY FILTER */
+
+.product-category-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.product-category-filter label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.product-category-filter select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172033;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.product-category-filter select:focus {
+  border-color: #ec4899;
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.1);
+}
+
+.product-category-filter select:disabled {
+  cursor: not-allowed;
+}
+
 /* PRODUCT SEARCH BAR */
 
 .product-search-container {

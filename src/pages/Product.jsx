@@ -54,6 +54,7 @@
   export default function Product() {
     const [products, setProducts] = useState([]);
     const [search, setSearch] = useState("");
+    const [selectedProductCategory, setSelectedProductCategory] = useState("");
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [showForm, setShowForm] = useState(false);
@@ -77,18 +78,43 @@
     const [logs, setLogs] = useState([]);
     const [logsLoading, setLogsLoading] = useState(false);
     const [logError, setLogError] = useState("");
-    const filteredProducts = products.filter((product) => {
-    const searchTerm = search.trim().toLowerCase();
+    const productCategories = [
+      ...new Map(
+        products.map((product) => {
+          const category =
+            typeof product.category === "string" && product.category.trim()
+              ? product.category.trim()
+              : "Uncategorized";
+          return [category.toLowerCase(), category];
+        })
+      ).values(),
+    ].sort((a, b) => a.localeCompare(b));
+    const productCategory =
+      productCategories.find(
+        (category) =>
+          category.toLowerCase() === selectedProductCategory.toLowerCase()
+      ) || "";
+    const categoryProducts = productCategory
+      ? products.filter((product) => {
+          const category =
+            typeof product.category === "string" && product.category.trim()
+              ? product.category.trim()
+              : "Uncategorized";
+          return category.toLowerCase() === productCategory.toLowerCase();
+        })
+      : [];
+    const filteredProducts = categoryProducts.filter((product) => {
+      const searchTerm = search.trim().toLowerCase();
 
-    return [
-      product.productName,
-      product.category,
-      product.details,
-      product.barcode,
-    ].some((value) =>
-      String(value ?? "").toLowerCase().includes(searchTerm)
-    );
-  });
+      return [
+        product.productName,
+        product.category,
+        product.details,
+        product.barcode,
+      ].some((value) =>
+        String(value ?? "").toLowerCase().includes(searchTerm)
+      );
+    });
 
   const productGroups = Array.from(
     filteredProducts.reduce((groups, product) => {
@@ -749,47 +775,70 @@
           </article>)}
         </section></div>, document.body)}
 
-        <div className="product-search-container">
-    <div className="product-search-box">
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-      >
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.35-4.35" />
-      </svg>
+        <div className="product-category-filter">
+          <label htmlFor="product-category">Filter by Category</label>
+          <select
+            id="product-category"
+            value={productCategory}
+            disabled={loading || productCategories.length === 0}
+            onChange={(event) => {
+              setSelectedProductCategory(event.target.value);
+              setSearch("");
+              closeMenu();
+            }}
+          >
+            <option value="">Select Category</option>
+            {productCategories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <input
-        type="search"
-        aria-label="Search products"
-        placeholder="Search product, category, or barcode..."
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value);
-          closeMenu();
-        }}
-      />
+        {productCategory && (
+          <div className="product-search-container">
+            <div className="product-search-box">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
 
-      {search && (
-        <button
-          type="button"
-          className="product-search-clear"
-          aria-label="Clear search"
-          onClick={() => setSearch("")}
-        >
-          ×
-        </button>
-      )}
-    </div>
+              <input
+                type="search"
+                aria-label="Search products"
+                placeholder="Search product, category, or barcode..."
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  closeMenu();
+                }}
+              />
 
-    <span className="product-search-count">
-      Showing {filteredProducts.length} of {products.length} products
-    </span>
-  </div>
+              {search && (
+                <button
+                  type="button"
+                  className="product-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            <span className="product-search-count">
+              Showing {filteredProducts.length} of {categoryProducts.length} products
+            </span>
+          </div>
+        )}
 
         <div className="product-list-panel">
           {loading ? (
@@ -798,6 +847,10 @@
     <p className="product-list-message">
       No products have been added yet.
     </p>
+          ) : !productCategory ? (
+            <p className="product-list-message">
+              Select a category to display products.
+            </p>
   ) : filteredProducts.length === 0 ? (
     <p className="product-list-message">
       No products found matching "{search}".
