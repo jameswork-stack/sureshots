@@ -609,6 +609,8 @@
 .sold-cart-quantity input { box-sizing:border-box; width:86px; min-height:32px; border:1px solid #cbd5e1; border-radius:6px; padding:6px 8px; font:inherit; }
 .sold-cart-discount { display:grid; min-width:90px; gap:4px; color:#475569; font-size:11px; }
 .sold-cart-discount input { box-sizing:border-box; width:86px; min-height:32px; border:1px solid #cbd5e1; border-radius:6px; padding:6px 8px; font:inherit; }
+.sold-cart-overall-discount { display:grid; width:max-content; max-width:100%; gap:5px; margin-top:12px; color:#475569; font-size:12px; font-weight:650; }
+.sold-cart-overall-discount input { box-sizing:border-box; width:110px; min-height:36px; border:1px solid #cbd5e1; border-radius:6px; padding:7px 9px; font:inherit; font-weight:400; }
 .sold-cart-line-total { display:grid; min-width:100px; gap:3px; text-align:right; }
 .sold-cart-line-total small { color:#64748b; font-size:11px; }
 .sold-cart-line-total strong { color:#1f2937; }

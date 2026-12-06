@@ -341,7 +341,13 @@ export default function SoldManagement() {
       ? total + Number(product.price) * quantity
       : total;
   }, 0);
-  const legacyDiscountRate = Number(legacyDiscountPercentage) || 0;
+  const enteredDiscountRate = Number(legacyDiscountPercentage);
+  const legacyDiscountRate =
+    Number.isFinite(enteredDiscountRate) &&
+    enteredDiscountRate >= 0 &&
+    enteredDiscountRate <= 100
+      ? enteredDiscountRate
+      : 0;
   const productDiscountAmount = productLines.reduce((total, line) => {
     const product = products.find((item) => item.id === line.productId);
     const quantity = Number(line.quantity);
@@ -576,6 +582,14 @@ const filteredProducts = products.filter((product) => {
     event.preventDefault();
     setError("");
 
+    if (
+      !Number.isFinite(enteredDiscountRate) ||
+      enteredDiscountRate < 0 ||
+      enteredDiscountRate > 100
+    ) {
+      setError("Overall discount must be between 0% and 100%.");
+      return;
+    }
     if (!paymentMethod) {
       setError("Select a payment method.");
       return;
@@ -1235,6 +1249,10 @@ const filteredProducts = products.filter((product) => {
                 const lineSubtotal = unitPrice * quantity;
                 const lineDiscountAmount =
                   (lineSubtotal * validDiscountRate) / 100;
+                const overallLineDiscountAmount =
+                  (lineSubtotal * legacyDiscountRate) / 100;
+                const totalLineDiscountAmount =
+                  lineDiscountAmount + overallLineDiscountAmount;
                 const availableStock = getAvailableProductStock(line.productId);
                 return (
                   <div className="sold-cart-row" key={line.productId}>
@@ -1276,11 +1294,11 @@ const filteredProducts = products.filter((product) => {
                     <div className="sold-cart-line-total">
                       <small>Line total</small>
                       <strong>
-                        {formatCurrency(lineSubtotal - lineDiscountAmount)}
+                        {formatCurrency(lineSubtotal - totalLineDiscountAmount)}
                       </strong>
-                      {lineDiscountAmount > 0 && (
+                      {totalLineDiscountAmount > 0 && (
                         <small>
-                          −{formatCurrency(lineDiscountAmount)} discount
+                          −{formatCurrency(totalLineDiscountAmount)} discount
                         </small>
                       )}
                     </div>
@@ -1289,6 +1307,23 @@ const filteredProducts = products.filter((product) => {
                 );
               })}
               <p>Product subtotal: <strong>{formatCurrency(productSalesTotal)}</strong></p>
+              <label className="sold-cart-overall-discount">
+                Overall discount (%)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="any"
+                  value={legacyDiscountPercentage}
+                  onChange={(event) =>
+                    setLegacyDiscountPercentage(
+                      event.target.value === "" ? "" : Number(event.target.value)
+                    )
+                  }
+                  placeholder="0"
+                  disabled={saving}
+                />
+              </label>
             </section>
 
             <div className="sold-form-fields">
@@ -1452,7 +1487,7 @@ const filteredProducts = products.filter((product) => {
               {legacyDiscountRate > 0 && (
                 <div>
                   <span>
-                    Existing sale-wide discount ({legacyDiscountRate}%)
+                    Overall discount ({legacyDiscountRate}%)
                   </span>
                   <strong>−{formatCurrency(legacyDiscountAmount)}</strong>
                 </div>
