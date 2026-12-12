@@ -40,17 +40,44 @@ const formatDate = (dateString) => {
       });
 };
 
-const getExpirationTimestamp = (expirationDate) => {
-  if (typeof expirationDate !== "string" || !expirationDate.trim()) {
-    return Number.NEGATIVE_INFINITY;
+const compareMemberNumbers = (firstMemberNumber, secondMemberNumber) => {
+  const firstNumber =
+    typeof firstMemberNumber === "string" ? firstMemberNumber.trim() : "";
+  const secondNumber =
+    typeof secondMemberNumber === "string" ? secondMemberNumber.trim() : "";
+
+  if (!firstNumber && !secondNumber) {
+    return 0;
+  }
+  if (!firstNumber) {
+    return 1;
+  }
+  if (!secondNumber) {
+    return -1;
   }
 
-  const timestamp = Date.parse(
-    /^\d{4}-\d{2}-\d{2}$/.test(expirationDate)
-      ? `${expirationDate}T00:00:00`
-      : expirationDate
-  );
-  return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
+  const firstParts = firstNumber.match(/\d+|\D+/g) || [];
+  const secondParts = secondNumber.match(/\d+|\D+/g) || [];
+  const partCount = Math.max(firstParts.length, secondParts.length);
+
+  for (let index = 0; index < partCount; index += 1) {
+    const firstPart = firstParts[index] || "";
+    const secondPart = secondParts[index] || "";
+    const firstIsDigits = /^\d+$/.test(firstPart);
+    const secondIsDigits = /^\d+$/.test(secondPart);
+
+    if (firstIsDigits && secondIsDigits) {
+      const firstValue = BigInt(firstPart);
+      const secondValue = BigInt(secondPart);
+      if (firstValue !== secondValue) {
+        return firstValue > secondValue ? -1 : 1;
+      }
+    } else if (firstPart !== secondPart) {
+      return secondPart.localeCompare(firstPart);
+    }
+  }
+
+  return secondNumber.localeCompare(firstNumber);
 };
 
 export default function Members() {
@@ -76,7 +103,7 @@ export default function Members() {
     }));
 
     memberList.sort((first, second) =>
-      (first.memberName || "").localeCompare(second.memberName || "")
+      compareMemberNumbers(first.memberNumber, second.memberNumber)
     );
     setMembers(memberList);
   };
@@ -158,11 +185,8 @@ export default function Members() {
           );
         return matchesType && matchesSearch;
       })
-      .sort(
-        (first, second) =>
-          getExpirationTimestamp(second.expirationDate) -
-            getExpirationTimestamp(first.expirationDate) ||
-          (first.memberName || "").localeCompare(second.memberName || "")
+      .sort((first, second) =>
+        compareMemberNumbers(first.memberNumber, second.memberNumber)
       );
   }, [members, search, membershipFilter]);
 
