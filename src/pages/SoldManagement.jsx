@@ -787,6 +787,7 @@ const filteredProducts = products.filter((product) => {
             unitCost,
             costOfGoodsSold,
             name: productData.productName || item.name,
+            category: String(productData.category || "").trim() || "Uncategorized",
             barcode: productData.barcode || "",
             unitPrice,
             discountPercentage,

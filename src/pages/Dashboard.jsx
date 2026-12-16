@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../firebase";
+import {
+  AMMUNITION_CATALOG_COLLECTION,
+  AMMUNITION_INVENTORY_COLLECTION,
+  getAmmunitionInventoryId,
+} from "../utils/ammunitionInventory";
+import { RANGE_PACKAGE_CATALOG } from "../utils/rangePackage";
 import "../styles/dashboard.css";
 
 const getTodayDate = () => {
@@ -74,9 +80,21 @@ export default function Dashboard() {
   const [totalSalesRevenue, setTotalSalesRevenue] = useState(0);
   const [totalRangeSales, setTotalRangeSales] = useState(0);
   const [totalCOGS, setTotalCOGS] = useState(0);
+  const [inventoryCost, setInventoryCost] = useState(null);
+  const [uncostedInventoryItems, setUncostedInventoryItems] = useState(0);
+  const [inventoryCostError, setInventoryCostError] = useState(false);
+  const [inventorySellingPrice, setInventorySellingPrice] = useState(null);
+  const [unpricedInventoryItems, setUnpricedInventoryItems] = useState(0);
+  const [inventorySellingPriceError, setInventorySellingPriceError] =
+    useState(false);
   const [totalRangeFeeAvailed, setTotalRangeFeeAvailed] = useState(0);
   const [topPackages, setTopPackages] = useState([]);
   const [salesData, setSalesData] = useState([]);
+  const [categoryPerformance, setCategoryPerformance] = useState([]);
+  const [categoryPerformanceLoading, setCategoryPerformanceLoading] =
+    useState(true);
+  const [categoryPerformanceError, setCategoryPerformanceError] =
+    useState(false);
 
   const [salesFilter, setSalesFilter] = useState("7days");
   const [dateFrom, setDateFrom] = useState(getTodayDate);
@@ -474,6 +492,261 @@ export default function Dashboard() {
     fetchDashboardData();
     fetchTopPackages();
   }, [fetchDashboardData, fetchTopPackages]);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    const fetchInventoryTotals = async () => {
+      try {
+        const [
+          productsSnapshot,
+          ammunitionSnapshot,
+          ammunitionCatalogSnapshot,
+        ] = await Promise.all([
+          getDocs(collection(db, "products")),
+          getDocs(collection(db, AMMUNITION_INVENTORY_COLLECTION)),
+          getDocs(collection(db, AMMUNITION_CATALOG_COLLECTION)),
+        ]);
+
+        let totalCost = 0;
+        let uncostedItems = 0;
+        let totalSellingPrice = 0;
+        let unpricedItems = 0;
+        const ammunitionCatalog = new Map(
+          ammunitionCatalogSnapshot.docs.map((catalogDoc) => [
+            catalogDoc.id,
+            catalogDoc.data(),
+          ])
+        );
+        const defaultAmmunitionPrices = new Map(
+          [
+            ...RANGE_PACKAGE_CATALOG["Ammunition Prices"],
+            ...RANGE_PACKAGE_CATALOG["Range Fee Rates"].filter(
+              (item) => item.name === "Target Board"
+            ),
+          ].map((item) => [getAmmunitionInventoryId(item.name), item.unitPrice])
+        );
+
+        productsSnapshot.docs.forEach((productDoc) => {
+          const product = productDoc.data();
+          const quantity = Number(product.stock);
+          const unitCost = product.unitCost;
+          const sellingPrice = Number(product.price);
+
+          if (!Number.isInteger(quantity) || quantity < 0) return;
+          if (
+            typeof unitCost !== "number" ||
+            !Number.isFinite(unitCost) ||
+            unitCost < 0
+          ) {
+            if (quantity > 0) uncostedItems += 1;
+          } else {
+            totalCost += quantity * unitCost;
+          }
+
+          if (Number.isFinite(sellingPrice) && sellingPrice >= 0) {
+            totalSellingPrice += quantity * sellingPrice;
+          } else if (quantity > 0) {
+            unpricedItems += 1;
+          }
+        });
+
+        ammunitionSnapshot.docs.forEach((ammunitionDoc) => {
+          const ammunition = ammunitionDoc.data();
+          const quantity = Number(ammunition.quantity);
+
+          if (!Number.isInteger(quantity) || quantity < 0) return;
+
+          if (quantity > 0) {
+            const stockValue = ammunition.stockValue;
+            if (
+              typeof stockValue === "number" &&
+              Number.isFinite(stockValue) &&
+              stockValue >= 0
+            ) {
+              totalCost += stockValue;
+            } else {
+              const unitCost = ammunition.unitCost;
+              if (
+                typeof unitCost === "number" &&
+                Number.isFinite(unitCost) &&
+                unitCost >= 0
+              ) {
+                totalCost += quantity * unitCost;
+              } else {
+                uncostedItems += 1;
+              }
+            }
+          }
+
+          const catalogOverride = ammunitionCatalog.get(ammunitionDoc.id);
+          if (
+            catalogOverride?.active === false ||
+            (ammunition.custom === true && ammunition.active === false)
+          ) {
+            return;
+          }
+
+          let sellingPrice;
+          if (ammunition.custom === true) {
+            sellingPrice = Number(ammunition.unitPrice);
+          } else {
+            const defaultPrice = defaultAmmunitionPrices.get(ammunitionDoc.id);
+            if (defaultPrice == null) return;
+            sellingPrice =
+              catalogOverride?.unitPrice == null
+                ? defaultPrice
+                : Number(catalogOverride.unitPrice);
+          }
+
+          if (Number.isFinite(sellingPrice) && sellingPrice >= 0) {
+            totalSellingPrice += quantity * sellingPrice;
+          } else if (quantity > 0) {
+            unpricedItems += 1;
+          }
+        });
+
+        if (isCurrent) {
+          setInventoryCost(Math.round(totalCost * 100) / 100);
+          setUncostedInventoryItems(uncostedItems);
+          setInventoryCostError(false);
+          setInventorySellingPrice(
+            Math.round(totalSellingPrice * 100) / 100
+          );
+          setUnpricedInventoryItems(unpricedItems);
+          setInventorySellingPriceError(false);
+        }
+      } catch (error) {
+        console.error("Error loading inventory totals:", error);
+        if (isCurrent) {
+          setInventoryCostError(true);
+          setInventorySellingPriceError(true);
+        }
+      }
+    };
+
+    fetchInventoryTotals();
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    const fetchCategoryPerformance = async () => {
+      setCategoryPerformanceLoading(true);
+      setCategoryPerformanceError(false);
+
+      try {
+        const [salesSnapshot, productsSnapshot] = await Promise.all([
+          getDocs(collection(db, "rangeSold")),
+          getDocs(collection(db, "products")),
+        ]);
+        const productCategories = new Map(
+          productsSnapshot.docs.map((productDoc) => {
+            const product = productDoc.data();
+            const category =
+              typeof product.category === "string" && product.category.trim()
+                ? product.category.trim()
+                : "Uncategorized";
+            return [productDoc.id, category];
+          })
+        );
+        const categoryTotals = new Map();
+
+        salesSnapshot.docs.forEach((saleDoc) => {
+          const sale = saleDoc.data();
+          const legacyDiscount = Number(
+            sale.legacyDiscountPercentage ?? sale.discountPercentage
+          );
+          const legacyDiscountRate =
+            Number.isFinite(legacyDiscount) &&
+            legacyDiscount >= 0 &&
+            legacyDiscount <= 100
+              ? legacyDiscount
+              : 0;
+          const productItems = Array.isArray(sale.productItems)
+            ? sale.productItems
+            : [];
+
+          productItems.forEach((item) => {
+            const unitPrice = Number(item.unitPrice);
+            const quantity = Number(item.quantity);
+            const subtotal = unitPrice * quantity;
+            if (
+              !Number.isFinite(unitPrice) ||
+              unitPrice < 0 ||
+              !Number.isInteger(quantity) ||
+              quantity < 0 ||
+              !Number.isFinite(subtotal)
+            ) {
+              return;
+            }
+
+            const itemDiscount = Number(item.discountAmount);
+            const itemDiscountRate = Number(item.discountPercentage);
+            const discountAmount =
+              item.discountAmount != null &&
+              Number.isFinite(itemDiscount) &&
+              itemDiscount >= 0
+                ? itemDiscount
+                : Number.isFinite(itemDiscountRate) &&
+                    itemDiscountRate >= 0 &&
+                    itemDiscountRate <= 100
+                  ? (subtotal * itemDiscountRate) / 100
+                  : 0;
+            const saleAmount =
+              Math.max(0, subtotal - discountAmount) *
+              (1 - legacyDiscountRate / 100);
+            const savedCategory =
+              typeof item.category === "string" ? item.category.trim() : "";
+            const category =
+              savedCategory ||
+              productCategories.get(item.productId) ||
+              "Uncategorized";
+
+            categoryTotals.set(
+              category,
+              (categoryTotals.get(category) || 0) + saleAmount
+            );
+          });
+        });
+
+        const totalProductSales = Array.from(categoryTotals.values()).reduce(
+          (total, amount) => total + amount,
+          0
+        );
+        const performance = Array.from(categoryTotals.entries())
+          .map(([category, amount]) => ({
+            category,
+            amount: Math.round(amount * 100) / 100,
+            percentage:
+              totalProductSales > 0 ? (amount / totalProductSales) * 100 : 0,
+          }))
+          .sort(
+            (first, second) =>
+              second.amount - first.amount ||
+              first.category.localeCompare(second.category)
+          );
+
+        if (isCurrent) setCategoryPerformance(performance);
+      } catch (error) {
+        console.error("Error loading category performance:", error);
+        if (isCurrent) {
+          setCategoryPerformance([]);
+          setCategoryPerformanceError(true);
+        }
+      } finally {
+        if (isCurrent) setCategoryPerformanceLoading(false);
+      }
+    };
+
+    fetchCategoryPerformance();
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
 
   // ==========================================
@@ -1017,7 +1290,87 @@ export default function Dashboard() {
 
 </div>
 
-    </div>
+      </div>
+
+      <section
+        className="category-performance-card"
+        aria-labelledby="category-performance-title"
+      >
+        <div className="category-performance-header">
+          <div>
+            <h2 id="category-performance-title">Category Performance</h2>
+            <p>Product sales by category across all recorded dates</p>
+          </div>
+        </div>
+
+        {categoryPerformanceLoading ? (
+          <p className="category-performance-message">Loading category sales...</p>
+        ) : categoryPerformanceError ? (
+          <p className="category-performance-message" role="alert">
+            Unable to load category sales.
+          </p>
+        ) : categoryPerformance.length === 0 ? (
+          <p className="category-performance-message">
+            No product sales recorded yet.
+          </p>
+        ) : (
+          <div className="category-performance-list">
+            <div className="category-performance-row category-performance-labels">
+              <span>Category</span>
+              <span>Total sales</span>
+              <span>Share</span>
+            </div>
+            {categoryPerformance.map((item) => (
+              <div className="category-performance-row" key={item.category}>
+                <span>{item.category}</span>
+                <strong>{formatCurrency(item.amount)}</strong>
+                <span>{item.percentage.toFixed(1)}%</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="dashboard-inventory-totals">
+        <section className="dashboard-card total-inventory-cost-card">
+          <div className="dashboard-card-content">
+            <p>Total Inventory Cost</p>
+            <h2>
+              {inventoryCostError
+                ? "Unavailable"
+                : inventoryCost == null
+                  ? "..."
+                  : formatCurrency(inventoryCost)}
+            </h2>
+            <span>
+              Current product and ammunition stock value
+              {uncostedInventoryItems > 0
+                ? ` · ${uncostedInventoryItems} item${uncostedInventoryItems === 1 ? "" : "s"} without a recorded cost excluded`
+                : ""}
+            </span>
+          </div>
+        </section>
+
+        <section className="dashboard-card total-inventory-selling-price-card">
+          <div className="dashboard-card-content">
+            <p>Total Selling Price</p>
+            <h2>
+              {inventorySellingPriceError
+                ? "Unavailable"
+                : inventorySellingPrice == null
+                  ? "..."
+                  : formatCurrency(inventorySellingPrice)}
+            </h2>
+            <span>
+              Potential selling value of current product and ammunition stock
+              {unpricedInventoryItems > 0
+                ? ` · ${unpricedInventoryItems} item${unpricedInventoryItems === 1 ? "" : "s"} without a recorded selling price excluded`
+                : ""}
+            </span>
+          </div>
+        </section>
+      </div>
+
     </div>
   );
 }
